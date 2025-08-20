@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>EDUTALK Shorts</title>
+<style>
+  :root{--bg:#000;--fg:#fff;--muted:#a1a1aa}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#000;color:#fff;font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+
+  /* Splash (now fades out) */
+  .splash{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;opacity:1;transition:opacity .4s ease}
+  .splash.hide{opacity:0;pointer-events:none}
+  .splash .inner{text-align:center}
+  .logo{font-weight:900;font-size:44px;background:linear-gradient(90deg,#ff2d55,#ff4d8d,#8aa0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:#d1d5db;margin-top:6px}
+
+  .brand{position:fixed;left:10px;top:10px;z-index:30;padding:6px 12px;border-radius:999px;background:#111c;font-weight:700}
+
+  /* Dashboard (Latest Videos) */
+  .dash{padding:14px 12px 8px;border-bottom:1px solid #111;background:#000;position:relative;z-index:15}
+  .dash .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .dash .title{font-weight:800}
+  .dash .dlist{display:flex;gap:10px;overflow:auto;padding-bottom:4px}
+  .dash .card{min-width:140px;max-width:160px;cursor:pointer}
+  .dash .thumb{height:84px;border-radius:10px;background:#111 center/cover no-repeat;box-shadow:0 10px 30px #000a}
+  .dash .cap{font-size:.9rem;color:#ddd;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .feed{height:calc(100vh - 160px); /* leave space for dash + navbar */ overflow-y:auto;scroll-snap-type:y mandatory}
+  .short{position:relative;height:100vh;scroll-snap-align:start;display:grid;place-items:center;background:#000}
+  .short video,.short iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;background:#000}
+
+  .shade{position:absolute;inset:0;background:linear-gradient(to top,#000a 0%,#0000 40%)}
+  .meta{position:absolute;left:14px;bottom:14px;z-index:5;display:flex;flex-direction:column;gap:6px;max-width:70vw}
+  .title{font-weight:700;text-shadow:0 2px 16px #000a}
+  .tags{font-size:.9rem;color:#a1a1aa}
+
+  .rail{position:absolute;right:10px;bottom:90px;display:flex;flex-direction:column;gap:10px;z-index:5}
+  .pill{display:grid;place-items:center;width:44px;height:44px;border-radius:999px;background:#111c;cursor:pointer;user-select:none}
+  .pill small{display:block;font-size:.7rem;margin-top:2px;opacity:.9}
+
+  /* Heart turns red when liked */
+  .pill.like{color:#fff}
+  .pill.like.liked{background:#2a0006;color:#ff3b5c;box-shadow:0 0 0 1px #ff3b5c44 inset}
+  .pill.like.liked small{color:#ff9bb0}
+
+  /* Pause/Play button size */
+  #ppBtn{font-size:18px}
+
+  .suggest{position:fixed;left:0;right:0;bottom:64px;z-index:25;padding:8px 10px;display:flex;gap:10px;overflow:auto}
+  .suggest .item{min-width:120px;max-width:160px;cursor:pointer}
+  .suggest .t{height:68px;border-radius:10px;background:#111 center/cover no-repeat;box-shadow:0 10px 30px #000a}
+  .suggest .c{font-size:.85rem;color:#ddd;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .navbar{position:fixed;left:0;right:0;bottom:0;z-index:35;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:10px;background:linear-gradient(#0000,#000a 35%,#000e)}
+  .navbtn{appearance:none;border:1px solid #ffffff22;background:#0b0b0c;color:#fff;padding:10px 8px;border-radius:14px;font-size:.9rem;cursor:pointer}
+
+  .sheet{position:fixed;left:0;right:0;bottom:-100%;z-index:40;background:#0f0f10;border-top-left-radius:16px;border-top-right-radius:16px;box-shadow:0 -12px 40px #000a;transition:bottom .25s ease}
+  .sheet.show{bottom:0}
+  .sheet .hd{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #222}
+  .sheet .bd{padding:16px;max-height:55vh;overflow:auto}
+  .close{cursor:pointer;opacity:.6}
+
+  .row{display:grid;gap:6px;margin:10px 0}
+  input,textarea{background:#0b0b0c;color:#fff;border:1px solid #ffffff22;padding:10px 12px;border-radius:10px;width:100%}
+  .saction{appearance:none;border:1px solid #ffffff2a;background:#101014;color:#fff;padding:8px 10px;border-radius:10px;cursor:pointer}
+  .comment{padding:8px 10px;border:1px solid #222;border-radius:10px;margin:8px 0;background:#0b0b0c}
+
+  .tip{position:fixed;right:12px;top:10px;z-index:35;padding:8px 12px;border-radius:999px;background:#111c;font-size:.85rem}
+  .muted-note{font-size:.85rem;color:#a1a1aa}
+  /* hides the small YT top-right chrome (watch later/share) visually */
+.maskTop{
+  position:absolute; right:0; top:0;
+  width:160px; height:78px;
+  pointer-events:none; z-index:3;
+  background: linear-gradient(to left, rgba(0,0,0,.70), rgba(0,0,0,0));
+}
+
+</style>
+</head>
+<body>
+  <!-- splash -->
+  <div id="splash" class="splash">
+    <div class="inner">
+      <div class="logo">EDUTALK</div>
+      <div class="tag">smart · short · learning</div>
+    </div>
+  </div>
+  <div class="brand">EDUTALK</div>
+
+  <!-- DASHBOARD: Latest Videos -->
+  <section id="dashboard" class="dash">
+    <div class="hd">
+      <div class="title">Latest videos</div>
+      <div class="muted-note" id="dashCount"></div>
+    </div>
+    <div id="dashList" class="dlist"></div>
+  </section>
+
+  <main id="feed" class="feed" aria-live="polite"></main>
+
+  <!-- Right rail: Pause/Play + Like + Comments + More -->
+  <div class="rail">
+    <div class="pill" id="ppBtn"   title="Pause / Play">⏸</div>
+    <div class="pill like" id="likeBtn" title="Like">❤ <small id="likeCount">0</small></div>
+    <div class="pill" id="cmtBtn"  title="Comments">💬 <small id="cmtCount">0</small></div>
+    <div class="pill" id="moreBtn" title="Share">⋯</div>
+  </div>
+
+  <div id="suggest" class="suggest"></div>
+
+  <!-- NAVBAR: replaced ADD with SEARCH -->
+  <nav class="navbar">
+    <button class="navbtn" id="btnLogin">Login</button>
+    <button class="navbtn" id="btnWatch">Watch later</button>
+    <button class="navbtn" id="btnSearch">Search</button>
+    <button class="navbtn" id="btnShare">Share</button>
+    <button class="navbtn" id="btnPlaylist">Playlist</button>
+  </nav>
+
+  <!-- sheets -->
+  <section id="authSheet" class="sheet" role="dialog" aria-modal="true">
+    <div class="hd"><strong>Login</strong><span class="close" data-close="authSheet">✕</span></div>
+    <div class="bd">
+      <div class="row"><label>Name <input id="authName" placeholder="Your name"></label></div>
+      <div class="row"><label>Email <input id="authEmail" type="email" placeholder="you@example.com"></label></div>
+      <div class="row"><button class="saction" id="authAction">Login</button></div>
+    </div>
+  </section>
+
+  <!-- SEARCH SHEET -->
+  <section id="searchSheet" class="sheet" role="dialog" aria-modal="true">
+    <div class="hd"><strong>Search</strong><span class="close" data-close="searchSheet">✕</span></div>
+    <div class="bd">
+      <div class="row">
+        <input id="searchInput" placeholder="Search titles, e.g. maths, science…">
+      </div>
+      <div class="row" style="display:flex;gap:8px">
+        <button class="saction" id="searchGo">Search</button>
+        <button class="saction" id="searchClear">Clear</button>
+      </div>
+      <div id="searchInfo" class="muted-note"></div>
+    </div>
+  </section>
+
+  <section id="playlistSheet" class="sheet" role="dialog" aria-modal="true">
+    <div class="hd"><strong>Watch later</strong><span class="close" data-close="playlistSheet">✕</span></div>
+    <div class="bd"><div id="playlistList"></div></div>
+  </section>
+
+  <section id="commentsSheet" class="sheet" role="dialog" aria-modal="true">
+    <div class="hd"><strong>Comments</strong><span class="close" data-close="commentsSheet">✕</span></div>
+    <div class="bd">
+      <div id="commentsList"></div>
+      <div class="row">
+        <textarea id="commentInput" rows="3" placeholder="Write a comment…"></textarea>
+        <button class="saction" id="commentSend">Post</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="tapTip" class="tip">Tap for sound 🔊</div>
+
+<script>
+/* ----------------- SIMPLE, NO-API VERSION ----------------- */
+
+/* fallback feed (your 3 links) */
+var FEED_ITEMS = [
+  {id:'s1', title:'Prime Numbers Trick', url:'https://www.youtube.com/shorts/J8CwlpEwHoA', likes:2, comments:[{text:'Nice!'}]},
+  {id:'s2', title:'Fast Science Fact',  url:'https://youtube.com/shorts/YZ8-GmTT7uM?si=M31ORJNKguaAl9zk', likes:1, comments:[]},
+  {id:'s3', title:'Quick Maths Hack',  url:'https://youtube.com/shorts/YQWTW3TwueI?si=DvRyAJkoiHUXMD97', likes:3, comments:[]}
+];
+var CURRENT_LIST = FEED_ITEMS.slice(); // for search filtering
+
+/* DOM helpers */
+function $(s,r){return (r||document).querySelector(s)}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+function uid(){return 'u'+Date.now()}
+function ytId(url){
+  try{
+    var u=new URL(url);
+    if(u.hostname.indexOf('youtu.be')>-1) return u.pathname.slice(1);
+    if(u.pathname.indexOf('/shorts/')===0) return u.pathname.split('/')[2];
+    if(u.searchParams.get('v')) return u.searchParams.get('v');
+  }catch(e){}
+  return null;
+}
+function ytThumb(url){var id=ytId(url);return id?'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg':''}
+function playerHTML(url){
+  const id = ytId(url);
+  if (id){
+    // Minimal branding + JS control + no fullscreen + no keyboard
+    const q = [
+      'playsinline=1','autoplay=0','mute=1','controls=0','modestbranding=1',
+      'rel=0','fs=0','disablekb=1','iv_load_policy=3','cc_load_policy=0',
+      'enablejsapi=1','origin='+location.origin,'widget_referrer='+location.origin,
+      'playlist='+id,'loop=1'
+    ].join('&');
+
+    return `
+      <iframe class="yt"
+        src="https://www.youtube-nocookie.com/embed/${id}?${q}"
+        allow="autoplay; encrypted-media"
+        allowfullscreen
+      ></iframe>`;
+  }
+  return `<video class="mp4" src="${url}" muted playsinline loop></video>`;
+}
+
+/* state */
+var FEED = $('#feed'), SUGG=$('#suggest'), activeId=null, soundUnlocked=false, io=null;
+
+/* Dashboard */
+function buildDashboard(items){
+  var dashList = $('#dashList');
+  var dashCount = $('#dashCount');
+  dashList.innerHTML='';
+  (items.slice(0,12)).forEach(function(it){
+    var d=document.createElement('div'); d.className='card';
+    var bg=ytThumb(it.url);
+    d.innerHTML='<div class="thumb" style="background-image:url(\''+bg+'\')"></div><div class="cap">'+(it.title||'')+'</div>';
+    d.addEventListener('click',function(){
+      var t=document.querySelector('.short[data-id="'+it.id+'"]');
+      if(t) t.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+    dashList.appendChild(d);
+  });
+  dashCount.textContent = items.length+' total';
+}
+
+/* build feed + suggestions */
+function buildFeed(items){
+  FEED.innerHTML='';
+  items.forEach(function(it,i){
+    var el=document.createElement('section');
+    el.className='short'; el.setAttribute('data-id',it.id||('s'+i));
+    el.innerHTML = playerHTML(it.url)
+                 + '<div class="shade"></div>'
+                 + '<div class="meta"><div class="title">'+(it.title||'')+'</div><div class="tags">#education #edutalk #shorts</div></div>';
+    FEED.appendChild(el);
+  });
+  observe();
+  updateRail();
+}
+function buildSuggestions(items){
+  SUGG.innerHTML='';
+  items.forEach(function(it){
+    var d=document.createElement('div'); d.className='item';
+    var bg=ytThumb(it.url);
+    d.innerHTML='<div class="t" style="background-image:url(\''+bg+'\')"></div><div class="c">'+(it.title||'')+'</div>';
+    d.addEventListener('click',function(){
+      var t=document.querySelector('.short[data-id="'+it.id+'"]');
+      if(t) t.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+    SUGG.appendChild(d);
+  });
+}
+
+/* YouTube helper */
+function postYT(ifr,func){
+  if(ifr&&ifr.contentWindow){
+    try{ ifr.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:[]}), '*'); }catch(_){}
+  }
+}
+
+/* Ensure only active plays */
+var ppMap = {};  // { [shortId] : 'playing' | 'paused' }
+function observe(){
+  if(io) io.disconnect();
+  io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      var el=e.target, id=el.getAttribute('data-id');
+      var vid=el.querySelector('video'), ifr=el.querySelector('iframe');
+      if(e.isIntersecting){
+        activeId=id; pauseOthers(id);
+        if(vid){ try{vid.play()}catch(_){}; if(soundUnlocked) vid.muted=false; }
+        if(ifr){ postYT(ifr,'playVideo'); if(soundUnlocked) postYT(ifr,'unMute'); }
+        if(!ppMap[id]) ppMap[id]='playing';
+        updateRail();
+      }else{
+        if(vid){ try{vid.pause()}catch(_){}; vid.muted=true; }
+        if(ifr){ postYT(ifr,'pauseVideo'); postYT(ifr,'mute'); }
+      }
+    });
+  },{threshold:.65});
+  $$('.short').forEach(function(s){ io.observe(s); });
+}
+function pauseOthers(id){
+  $$('.short').forEach(function(s){
+    if(s.getAttribute('data-id')!==id){
+      s.querySelectorAll('video').forEach(function(v){try{v.pause()}catch(_){ } v.muted=true;});
+      s.querySelectorAll('iframe').forEach(function(f){postYT(f,'pauseVideo'); postYT(f,'mute');});
+    }
+  });
+}
+
+/* Pause / Play button */
+function togglePP(){
+  if(!activeId) return;
+  var sec = document.querySelector('.short[data-id="'+activeId+'"]');
+  if(!sec) return;
+  var v = sec.querySelector('video');
+  var f = sec.querySelector('iframe');
+
+  if(v){
+    if(!v.paused){ v.pause(); ppMap[activeId]='paused'; $('#ppBtn').textContent='▶'; }
+    else { try{v.play()}catch(_){}; ppMap[activeId]='playing'; $('#ppBtn').textContent='⏸'; }
+  }else if(f){
+    var st = ppMap[activeId] || 'playing';
+    if(st==='playing'){
+      postYT(f,'pauseVideo'); postYT(f,'mute');
+      ppMap[activeId]='paused'; $('#ppBtn').textContent='▶';
+    }else{
+      if(soundUnlocked) postYT(f,'unMute');
+      postYT(f,'playVideo');
+      ppMap[activeId]='playing'; $('#ppBtn').textContent='⏸';
+    }
+  }
+}
+$('#ppBtn').addEventListener('click', togglePP);
+
+/* splash + sound unlock */
+function hideSplash(){
+  var s=$('#splash');
+  if(!s) return;
+  s.classList.add('hide');
+  setTimeout(function(){ if(s && s.parentNode) s.parentNode.removeChild(s); }, 450);
+}
+setTimeout(hideSplash,1600);
+
+window.addEventListener('pointerdown',function(){
+  if(soundUnlocked) return;
+  soundUnlocked=true; hideSplash(); var tip=$('#tapTip'); if(tip) tip.remove();
+  var a=document.querySelector('.short[data-id="'+activeId+'"]'); if(!a) return;
+  var v=a.querySelector('video'), f=a.querySelector('iframe');
+  if(v){ v.muted=false; try{v.play()}catch(_){ } }
+  if(f){ postYT(f,'unMute'); postYT(f,'playVideo'); }
+},{once:true});
+
+/* like + comments (local) */
+function getLiked(){ try{return new Set(JSON.parse(localStorage.getItem('edutalk-liked')||'[]'))}catch(e){return new Set} }
+function setLiked(s){ localStorage.setItem('edutalk-liked',JSON.stringify(Array.from(s))); }
+function getCMap(){ try{return JSON.parse(localStorage.getItem('edutalk-comments')||'{}')}catch(e){return{}} }
+function setCMap(o){ localStorage.setItem('edutalk-comments',JSON.stringify(o)); }
+function baseLikes(id){ var it=FEED_ITEMS.find(function(x){return x.id===id}); return (it&&it.likes)||0; }
+
+function updateRail(){
+  if(!activeId) return;
+
+  /* like count + red state */
+  var liked=getLiked();
+  $('#likeCount').textContent = baseLikes(activeId) + (liked.has(activeId)?1:0);
+  var heart = $('#likeBtn');
+  if(liked.has(activeId)) heart.classList.add('liked'); else heart.classList.remove('liked');
+
+  /* comments count */
+  var it=FEED_ITEMS.find(function(x){return x.id===activeId});
+  var baseC=(it&&it.comments?it.comments.length:0); var local=(getCMap()[activeId]||[]).length;
+  $('#cmtCount').textContent = baseC+local;
+
+  /* pause/play icon for current short */
+  var st = ppMap[activeId] || 'playing';
+  $('#ppBtn').textContent = (st==='playing' ? '⏸' : '▶');
+}
+
+$('#likeBtn').addEventListener('click',function(){
+  if(!activeId) return;
+  var liked=getLiked(); if(liked.has(activeId)) liked.delete(activeId); else liked.add(activeId); setLiked(liked); updateRail();
+});
+$('#cmtBtn').addEventListener('click',function(){ renderComments(); showSheet('commentsSheet'); });
+$('#commentSend').addEventListener('click',function(){
+  var id=activeId; if(!id) return;
+  var txt=$('#commentInput').value.trim(); if(!txt) return;
+  var map=getCMap(); map[id]=map[id]||[]; map[id].push({text:txt,ts:Date.now()}); setCMap(map);
+  $('#commentInput').value=''; renderComments(); updateRail();
+});
+function renderComments(){
+  var id=activeId; if(!id) return;
+  var it=FEED_ITEMS.find(function(x){return x.id===id});
+  var base=(it&&it.comments)||[]; var local=(getCMap()[id]||[]); var all=base.concat(local);
+  var box=$('#commentsList'); box.innerHTML='';
+  if(!all.length){ box.innerHTML='<div class="comment" style="opacity:.7">No comments yet.</div>'; return; }
+  all.forEach(function(c){ var el=document.createElement('div'); el.className='comment'; el.textContent=c.text||c; box.appendChild(el); });
+}
+
+/* navbar bits + sheets helpers */
+function showSheet(id){ var el=document.getElementById(id); if(el) el.classList.add('show'); }
+function hideSheet(id){ var el=document.getElementById(id); if(el) el.classList.remove('show'); }
+$$('.close').forEach(function(c){c.addEventListener('click',function(){ hideSheet(c.getAttribute('data-close')); });});
+
+$('#btnLogin').addEventListener('click',function(){ showSheet('authSheet'); });
+$('#authAction').addEventListener('click',function(){ localStorage.setItem('edutalk-user',JSON.stringify({name:$('#authName').value,email:$('#authEmail').value})); hideSheet('authSheet'); });
+
+/* WATCH LATER, SHARE & PLAYLIST (existing) */
+$('#btnShare').addEventListener('click',shareCurrent);
+$('#moreBtn').addEventListener('click',shareCurrent);
+function shareCurrent(){
+  var it=currentItem(); if(!it) return;
+  var url=location.origin+location.pathname+'?id='+encodeURIComponent(it.id);
+  if(navigator.share){ navigator.share({title:it.title||'EDUTALK',url:url}).catch(function(){}); }
+  else { navigator.clipboard.writeText(url).then(function(){ alert('Link copied');});}
+}
+$('#btnWatch').addEventListener('click',saveWatchLater);
+function saveWatchLater(){
+  var it=currentItem(); if(!it) return;
+  var wl=getWL(); if(!wl.some(function(x){return x.id===it.id})) wl.push({id:it.id,title:it.title,url:it.url});
+  setWL(wl); alert('Saved to Watch later');
+}
+$('#btnPlaylist').addEventListener('click',function(){ renderPlaylist(); showSheet('playlistSheet'); });
+function currentItem(){ for(var i=0;i<CURRENT_LIST.length;i++){ if(CURRENT_LIST[i].id===activeId) return CURRENT_LIST[i]; } return null; }
+function getWL(){ try{return JSON.parse(localStorage.getItem('edutalk-wl')||'[]')}catch(e){return[]} }
+function setWL(v){ localStorage.setItem('edutalk-wl',JSON.stringify(v)); }
+function renderPlaylist(){
+  var list=$('#playlistList'); var items=getWL(); list.innerHTML='';
+  if(!items.length){ list.innerHTML='<div class="comment" style="opacity:.7">No saved items yet.</div>'; return; }
+  items.forEach(function(it){
+    var el=document.createElement('div');
+    var tn=ytThumb(it.url);
+    el.innerHTML='<div style="display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;margin:8px 0;">'
+      +'<div style="background-image:url(\''+tn+'\');width:70px;height:42px;border-radius:8px;background:#111 center/cover no-repeat"></div>'
+      +'<div>'+it.title+'</div>'
+      +'<div style="display:flex;gap:6px">'
+        +'<button class="saction" data-open="'+it.id+'">Open</button>'
+        +'<button class="saction" data-remove="'+it.id+'">Remove</button>'
+      +'</div></div>';
+    el.querySelector('[data-open]').addEventListener('click',function(){ hideSheet('playlistSheet'); var t=document.querySelector('.short[data-id="'+it.id+'"]'); if(t) t.scrollIntoView({behavior:'smooth',block:'center'}); });
+    el.querySelector('[data-remove]').addEventListener('click',function(){ setWL(getWL().filter(function(x){return x.id!==it.id})); renderPlaylist(); });
+    list.appendChild(el);
+  });
+}
+
+/* SEARCH */
+$('#btnSearch').addEventListener('click',function(){ showSheet('searchSheet'); $('#searchInput').focus(); });
+$('#searchGo').addEventListener('click',doSearch);
+$('#searchInput').addEventListener('keydown',function(e){ if(e.key==='Enter'){ doSearch(); } });
+$('#searchClear').addEventListener('click',function(){ $('#searchInput').value=''; clearSearch(); hideSheet('searchSheet'); });
+
+function doSearch(){
+  var q = ($('#searchInput').value||'').trim().toLowerCase();
+  if(!q){ clearSearch(); $('#searchInfo').textContent=''; return; }
+  CURRENT_LIST = FEED_ITEMS.filter(function(it){
+    return (it.title||'').toLowerCase().includes(q);
+  });
+  $('#searchInfo').textContent = 'Showing '+CURRENT_LIST.length+' result(s) for "'+q+'"';
+  buildDashboard(CURRENT_LIST);
+  buildFeed(CURRENT_LIST);
+  buildSuggestions(CURRENT_LIST);
+}
+function clearSearch(){
+  CURRENT_LIST = FEED_ITEMS.slice();
+  buildDashboard(CURRENT_LIST);
+  buildFeed(CURRENT_LIST);
+  buildSuggestions(CURRENT_LIST);
+}
+
+/* boot */
+function boot(){
+  buildDashboard(CURRENT_LIST);
+  buildFeed(CURRENT_LIST);
+  buildSuggestions(CURRENT_LIST);
+  // deep link ?id=
+  var pid=(new URL(location.href)).searchParams.get('id');
+  if(pid){ var t=document.querySelector('.short[data-id="'+pid+'"]'); if(t) t.scrollIntoView({behavior:'instant',block:'center'}); }
+}
+boot();
+
+/* tiny error overlay if anything breaks */
+window.onerror=function(msg,src,ln,col,err){
+  var s=document.createElement('pre');
+  s.textContent='JS Error: '+msg; s.style.cssText='position:fixed;left:8px;top:8px;background:#200;color:#f99;padding:8px;border-radius:8px;z-index:99999;max-width:90vw;white-space:pre-wrap';
+  document.body.appendChild(s);
+};
+</script>
+</body>
+</html>
