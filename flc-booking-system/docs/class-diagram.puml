@@ -1,0 +1,168 @@
+@startuml FLC Booking System
+
+title Furzefield Leisure Centre - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam packageStyle rectangle
+
+package "com.flc.booking" {
+
+    class LeisureCentre {
+        - name: String
+        - timetable: Timetable
+        - members: List<Member>
+        - nextMemberId: int
+        - nextBookingId: int
+        + registerMember(name, email): Member
+        + findMember(id): Member
+        + book(memberId, lessonId): Booking
+        + changeBooking(bookingId, newLessonId): Booking
+        + cancelBooking(bookingId): void
+        + addReview(memberId, lessonId, rating, comment): Review
+        + viewTimetableByDay(date): List<Lesson>
+        + viewTimetableByType(type): List<Lesson>
+        + attendanceReport(days): AttendanceReport
+        + incomeReport(): IncomeReport
+    }
+
+    class Timetable {
+        - lessons: List<Lesson>
+        - nextLessonId: int
+        + generate(start, weekendCount, cycle): void
+        + getLessonsByDay(date): List<Lesson>
+        + getLessonsByType(type): List<Lesson>
+        + findById(id): Lesson
+        + size(): int
+    }
+
+    class Lesson {
+        + {static} MAX_CAPACITY: int = 4
+        - id: int
+        - type: LessonType
+        - date: LocalDate
+        - timeSlot: TimeSlot
+        - bookings: List<Booking>
+        - reviews: List<Review>
+        + book(member, bookingId): Booking
+        + hasSpace(): boolean
+        + isFull(): boolean
+        + getActiveBookingCount(): int
+        + getAverageRating(): double
+        + getTotalIncome(): double
+    }
+
+    class Member {
+        - id: int
+        - name: String
+        - email: String
+        - bookings: List<Booking>
+        + getActiveBookings(): List<Booking>
+        + hasActiveBookingFor(lesson): boolean
+    }
+
+    class Booking {
+        - id: int
+        - member: Member
+        - lesson: Lesson
+        - status: BookingStatus
+        + cancel(): void
+        + isActive(): boolean
+    }
+
+    class Review {
+        - member: Member
+        - lesson: Lesson
+        - rating: Rating
+        - comment: String
+    }
+}
+
+package "com.flc.booking.enums" {
+
+    enum LessonType {
+        YOGA(10.00)
+        ZUMBA(12.00)
+        AQUACISE(15.00)
+        BOX_FIT(14.00)
+        BODY_BLITZ(13.00)
+        --
+        - price: double
+        - displayName: String
+    }
+
+    enum TimeSlot {
+        MORNING
+        AFTERNOON
+        EVENING
+    }
+
+    enum Rating {
+        VERY_DISSATISFIED(1)
+        DISSATISFIED(2)
+        OK(3)
+        SATISFIED(4)
+        VERY_SATISFIED(5)
+    }
+
+    enum BookingStatus {
+        ACTIVE
+        CANCELLED
+    }
+}
+
+package "com.flc.booking.report" {
+
+    class AttendanceReport {
+        - timetable: Timetable
+        - days: int
+        + render(): String
+    }
+
+    class IncomeReport {
+        - timetable: Timetable
+        + incomeByType(): Map<LessonType,Double>
+        + highestEarningType(): LessonType
+        + render(): String
+    }
+}
+
+package "com.flc.booking.exception" {
+    class BookingException <<RuntimeException>>
+    class LessonFullException
+    class DuplicateBookingException
+    class BookingNotFoundException
+    class LessonNotFoundException
+    class MemberNotFoundException
+    class ReviewNotAllowedException
+
+    BookingException <|-- LessonFullException
+    BookingException <|-- DuplicateBookingException
+    BookingException <|-- BookingNotFoundException
+    BookingException <|-- LessonNotFoundException
+    BookingException <|-- MemberNotFoundException
+    BookingException <|-- ReviewNotAllowedException
+}
+
+' Associations
+LeisureCentre "1" *-- "1" Timetable
+LeisureCentre "1" *-- "0..*" Member
+Timetable "1" *-- "0..*" Lesson
+Lesson "1" o-- "0..4" Booking
+Lesson "1" o-- "0..*" Review
+Member "1" o-- "0..*" Booking
+Booking "*" --> "1" Member
+Booking "*" --> "1" Lesson
+Review "*" --> "1" Member
+Review "*" --> "1" Lesson
+
+Lesson ..> LessonType
+Lesson ..> TimeSlot
+Booking ..> BookingStatus
+Review ..> Rating
+
+AttendanceReport ..> Timetable
+IncomeReport ..> Timetable
+IncomeReport ..> LessonType
+
+@enduml
